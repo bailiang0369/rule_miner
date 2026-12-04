@@ -190,7 +190,7 @@ def main():
         with torch.no_grad():
             pv = torch.cat([model(Xv[i:i+2048].to(DEVICE)).cpu()
                             for i in range(0, len(Xv), 2048)]).sigmoid().numpy()
-        wv = float((pv >= 0.5) == (yv.numpy() > 0.5)) if len(pv) else 0
+        wv = float(((pv >= 0.5) == (yv.numpy() > 0.5)).mean()) if len(pv) else 0
         log(f"ep{ep+1:02d} loss={np.mean(losses):.4f} val_strong_win={wv*100:.2f}% (n={len(pv)})")
         if wv > best_val:
             best_val, best_ep = wv, ep + 1
