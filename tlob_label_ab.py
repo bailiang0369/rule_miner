@@ -186,10 +186,13 @@ def run():
     Xcte = X[c_te]
     pc_va = train_predict(X[c_tr], yc_tr, Xcva, feats, "C")
     pc_te = train_predict(X[c_tr], yc_tr, Xcte, feats, "C")
-    auc_c = roc_auc_score(yc_va, pc_va)
+    auc_c = roc_auc_score(yc_va, pc_va)  # 只对训练标签的 AUC（诊断用）
     thr_c = float(np.quantile(np.abs(pc_va - 0.5), 0.99))
-    _, wc, evc = trade_stats(pc_te - 0.5, yc_te, thr_c)
-    log(f"C TLOB二分类: AUC(val)={auc_c:.4f} thr={thr_c:.5f} test win={wc*100:.2f}% EV={evc:+.4f}")
+    # 交易评估：严格按事件合约口径结算（close[t+1] > close[t]）
+    yte_contract = ya[c_te]
+    _, wc, evc = trade_stats(pc_te - 0.5, yte_contract, thr_c)
+    log(f"C TLOB二分类: AUC(train_tag)={auc_c:.4f} thr={thr_c:.5f} "
+        f"[合约口径] test win={wc*100:.2f}% EV={evc:+.4f}")
 
     # ---- 汇总对比 ----
     print("\n" + "=" * 78)
