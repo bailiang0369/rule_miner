@@ -122,12 +122,15 @@ def run():
     close = bars["c"].to_numpy()
     log(f"bars={len(close):,}")
 
-    # 特征：复用 DSL（49 列 lg_*）
+    # 特征：复用 DSL 的全部派生列（bb_pb/bbw/up_n/... 约 40 列）
     feat = compute_features(bars.rename({"c": "close", "h": "high", "l": "low"}))
-    feats = [c for c in feat if c.startswith("lg_")]
-    X = np.column_stack([np.nan_to_num(feat[c], nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+    raw = {"close", "high", "low", "volume", "ct", "b", "o"}
+    feats = [c for c in feat if c not in raw and np.asarray(feat[c]).ndim == 1
+             and len(feat[c]) == len(close)]
+    X = np.column_stack([np.nan_to_num(np.asarray(feat[c], dtype=np.float64),
+                                       nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
                          for c in feats])
-    log(f"特征 {len(feats)} 列")
+    log(f"特征 {len(feats)} 列: {feats[:6]}...")
 
     ya, l = labels(close)
     mk = masks(ct)
