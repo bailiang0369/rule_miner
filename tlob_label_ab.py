@@ -58,12 +58,8 @@ def make_bars():
             .group_by("b").agg(ct=pl.col("close_time").last(),
                                o=pl.col("close").first(), h=pl.col("high").max(),
                                l=pl.col("low").min(), c=pl.col("close").last(),
-                               ub=pl.col("um_buy_vol").sum(), us=pl.col("um_sell_vol").sum(),
-                               sb=pl.col("spot_buy_vol").sum(), ss=pl.col("spot_sell_vol").sum(),
-                               sc=pl.col("spot_close").last(), cnt=pl.len())
+                               volume=pl.col("volume").sum(), cnt=pl.len())
             .sort("b").filter(pl.col("cnt") >= BAR * 0.8))
-    # 合成 volume 列供 DSL
-    bars = bars.with_columns((pl.col("ub") + pl.col("us")).alias("volume"))
     return bars
 
 
