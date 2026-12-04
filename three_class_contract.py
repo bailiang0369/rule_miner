@@ -102,15 +102,17 @@ def run():
     close = bars["c"].to_numpy(); op = bars["o"].to_numpy()
     log(f"bars={n}")
 
-    # 因果震荡标签：|o-c| < 过去 N 根实体分位（不含 t）
-    body = np.abs(close - op)
+    # 因果震荡标签：|close[t+H]-close[t]| < 过去 N 根「已完成的未来幅度」的 Q 分位
+    # thr[t] 只用 fut_abs[t-N .. t-1]，不含 t，严格因果
+    fut = np.full(n, np.nan)
+    fut[:-H] = np.abs(close[H:] - close[:-H])
     thr = np.full(n, np.nan)
-    for t in range(N, n):
-        thr[t] = np.quantile(body[t-N:t], Q)
-    neutral = body < thr
+    for t in range(N, n - H):
+        thr[t] = np.quantile(fut[t-N:t], Q)
+    neutral = fut < thr
     y_contract = np.full(n, -1, dtype=np.int8)
     y_contract[:-H] = (close[H:] > close[:-H]).astype(np.int8)
-    log(f"neutral={neutral[N:].mean()*100:.1f}% (定义: body < 过去{N}根{Q:.0%}分位)")
+    log(f"neutral={neutral[N:].mean()*100:.1f}% (定义: |c[t+H]-c[t]| < 过去{N}根{Q:.0%}分位)")
 
     feat = compute_features(bars.rename({"c":"close","h":"high","l":"low"}))
     raw = {"close", "high", "low", "volume", "ct", "b", "o"}
