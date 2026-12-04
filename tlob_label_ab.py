@@ -174,13 +174,16 @@ def run():
     thr_b = float(np.quantile(conf_b[conf_b > 0], 0.90)) if (conf_b > 0).any() else 0.01
     log(f"B 三分类: macro-F1(val)={f1_b:.4f} eps={eps:.5f} thr={thr_b:.5f}")
 
-    # ---- C TLOB 二分类（剔除震荡） ----
-    c_tr = tr & (np.abs(l) >= eps) & (ya >= 0)
+    # ---- C TLOB 二分类（不按 l 筛选样本！l 是未来标签，筛选会泄漏） ----
+    # 三组样本完全一致，只有标签定义不同，公平对比
+    c_tr = tr & np.isfinite(l) & (ya >= 0)
+    c_va = va & np.isfinite(l) & (ya >= 0)
+    c_te = te & np.isfinite(l) & (ya >= 0)
     yc_tr = (l[c_tr] > 0).astype(np.int8)
-    yc_va = (l[va & (np.abs(l) >= eps) & (ya >= 0)] > 0).astype(np.int8)
-    yc_te = (l[te & (np.abs(l) >= eps) & (ya >= 0)] > 0).astype(np.int8)
-    Xcva = X[va & (np.abs(l) >= eps) & (ya >= 0)]
-    Xcte = X[te & (np.abs(l) >= eps) & (ya >= 0)]
+    yc_va = (l[c_va] > 0).astype(np.int8)
+    yc_te = (l[c_te] > 0).astype(np.int8)
+    Xcva = X[c_va]
+    Xcte = X[c_te]
     pc_va = train_predict(X[c_tr], yc_tr, Xcva, feats, "C")
     pc_te = train_predict(X[c_tr], yc_tr, Xcte, feats, "C")
     auc_c = roc_auc_score(yc_va, pc_va)
