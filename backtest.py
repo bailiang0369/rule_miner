@@ -130,10 +130,19 @@ def main():
     z_thr = NormalDist().inv_cdf(1 - alpha / 2)
     log(f"Bonferroni alpha={alpha:.2e} z={z_thr:.2f}")
 
-    print("\n" + "=" * 100)
+    # 无论是否过线，都打印 val 胜率 top 20（诊断用）
+    all_sorted = sorted([x for x in results if np.isfinite(x["w_va"])],
+                        key=lambda x: x["w_va"], reverse=True)
+    print("\n=== val 胜率 TOP20（不过滤） ===")
     print(f"{'规则':<28}{'side':<6}{'train_n':>8}{'train_w':>9}{'val_n':>8}{'val_w':>9}"
           f"{'test_n':>8}{'test_w':>9}{'test_LB':>9}")
     print("=" * 100)
+    for x in all_sorted[:20]:
+        print(f"{x['name']:<28}{x['side']:<6}{x['n_tr']:>8}{x['w_tr']*100:>8.1f}%"
+              f"{x['n_va']:>8}{x['w_va']*100:>8.1f}%{x['n_te']:>8}{x['w_te']*100:>8.1f}%"
+              f"{x['lb_te']*100:>8.1f}%")
+
+    print("\n=== 过线候选 ===")
     for x in cands[:30]:
         print(f"{x['name']:<28}{x['side']:<6}{x['n_tr']:>8}{x['w_tr']*100:>8.1f}%"
               f"{x['n_va']:>8}{x['w_va']*100:>8.1f}%{x['n_te']:>8}{x['w_te']*100:>8.1f}%"
