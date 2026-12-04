@@ -63,10 +63,10 @@ def make_10m(df):
 
 
 def build_arrays(df):
-    c = df["c"].to_numpy(dtype=np.float64)
-    h = df["h"].to_numpy(dtype=np.float64)
-    l = df["l"].to_numpy(dtype=np.float64)
-    o = df["o"].to_numpy(dtype=np.float64)
+    c = df["c"].cast(pl.Float64).to_numpy()
+    h = df["h"].cast(pl.Float64).to_numpy()
+    l = df["l"].cast(pl.Float64).to_numpy()
+    o = df["o"].cast(pl.Float64).to_numpy()
     ct = df["ct"].to_numpy()
     n = len(c)
 
