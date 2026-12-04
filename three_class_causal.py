@@ -136,9 +136,12 @@ def run():
         ytb = yc[te & (lab >= 0)]; ctb = ct[te & (lab >= 0)]
 
         for tpd in TPDS:
-            # 阈值只用 val 定
-            ta = float(np.quantile(np.abs(pa_va[:,1]-0.5), 1 - tpd/BARS_PER_DAY))
-            tb = float(np.quantile(np.abs(pb_va[:,2]-0.5), 1 - tpd/BARS_PER_DAY))
+            # 因果等单量：先用 val 段的 A 阈值定目标命中数，再搜索 B 阈值使 val 命中数相同
+            target_rate = tpd / BARS_PER_DAY
+            ta = float(np.quantile(np.abs(pa_va[:,1]-0.5), 1 - target_rate))
+            n_target = int((np.abs(pa_va[:,1]-0.5) >= ta).sum())
+            conf_b = np.abs(pb_va[:,2]-0.5)
+            tb = float(np.sort(conf_b)[len(conf_b) - n_target])  # B 取同样多个
             na, da, wa, eva, mwa = eval_fixed_thr(pa_te[:,1], ta, yte, cte)
             nb, db, wb, evb, mwb = eval_fixed_thr(pb_te[:,2], tb, ytb, ctb)
             rows.append(dict(Q=Q, tpd=tpd, na=na, da=da, wa=wa, eva=eva, mwa=mwa,
