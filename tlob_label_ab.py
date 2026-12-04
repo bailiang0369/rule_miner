@@ -69,13 +69,15 @@ def labels(close):
     ya = np.full(n, -1, dtype=np.int8)
     ya[:-H] = (close[H:] > close[:-H]).astype(np.int8)
 
-    # TLOB l = (w+ - w-)/w-
-    wm = pl.Series(close).rolling_mean(K + 1).to_numpy()  # 截至 t 的 K+1 均值 = w-
+    # TLOB 修正版：过去窗口 [t-K, t-1]，未来窗口 [t+1, t+H]
+    # 两者都不含 close[t]，断开标签与当前价格的直接联系
+    cs = np.r_[0.0, np.cumsum(close)]
+    wm = np.full(n, np.nan)
     wp = np.full(n, np.nan)
-    if n > H + K:
-        # w+ = mean(close[t+H-K .. t+H])，用 rolling_mean 在 t+H 处取值
-        arr = pl.Series(close).rolling_mean(K + 1).to_numpy()
-        wp[:n - H] = arr[H:]
+    for t in range(K, n):
+        wm[t] = (cs[t] - cs[t - K]) / K
+    for t in range(n - H):
+        wp[t] = (cs[t + H + 1] - cs[t + 1]) / H
     l = np.full(n, np.nan)
     ok = np.isfinite(wm) & np.isfinite(wp) & (np.abs(wm) > 1e-12)
     l[ok] = (wp[ok] - wm[ok]) / np.abs(wm[ok])
