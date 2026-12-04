@@ -163,12 +163,12 @@ def main():
     rng = np.random.default_rng(42)
     idx = np.concatenate([rng.choice(up, m, replace=False), rng.choice(dn, m, replace=False)])
     rng.shuffle(idx)
-    Xb, yb = torch.from_numpy(Xtr[idx]).float(), torch.from_numpy(ytr[idx]).float()
+    Xb, yb = torch.from_numpy(Xtr[idx]).float().permute(0, 2, 1), torch.from_numpy(ytr[idx]).float()
     loader = DataLoader(TensorDataset(Xb, yb), batch_size=BATCH, shuffle=True)
 
     # val：强趋势样本（做 early stop）
     val_m = masks["val"] & valid & strong
-    Xv = torch.from_numpy(X[val_m]).float()
+    Xv = torch.from_numpy(X[val_m]).float().permute(0, 2, 1)
     yv = torch.from_numpy(y[val_m]).float()
     log(f"val 强趋势样本 {len(yv):,}")
 
@@ -203,7 +203,7 @@ def main():
     model.load_state_dict(torch.load(os.path.join(ROOT, "cnn_best.pt")))
     model.eval()
     tm = masks["test"] & valid
-    Xt = torch.from_numpy(X[tm]).float()
+    Xt = torch.from_numpy(X[tm]).float().permute(0, 2, 1)
     yt = y[tm]
     st = strong[tm]
     sdir = strong_dir[tm]
