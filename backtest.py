@@ -53,11 +53,13 @@ def make_labels(df):
 
 
 def segment_masks(ct):
+    import datetime as dt
     ms = {}
     for name, (start, end) in SPLITS.items():
-        lo = int(np.datetime64(start.replace("-", ""), "D").astype("datetime64[ms]").astype(np.int64))
-        hi = int(np.datetime64(end.replace("-", ""), "D").astype("datetime64[ms]").astype(np.int64)) + 86400000
+        lo = int(dt.datetime.fromisoformat(start).replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+        hi = int(dt.datetime.fromisoformat(end).replace(tzinfo=dt.timezone.utc).timestamp() * 1000) + 86400000
         ms[name] = (ct >= lo) & (ct < hi)
+        log(f"  split {name}: {int(ms[name].sum()):,} bars")
     return ms
 
 
