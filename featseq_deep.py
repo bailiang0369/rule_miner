@@ -158,7 +158,9 @@ class Transformer(nn.Module):
 
 
 def train(model, X, y, Xv, yv, loss_name, epochs):
-    # 标准化
+    # 标准化（先清 NaN/Inf）
+    X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
+    Xv = np.nan_to_num(Xv, nan=0.0, posinf=0.0, neginf=0.0)
     mu = X.reshape(-1, X.shape[-1]).mean(0)
     sd = X.reshape(-1, X.shape[-1]).std(0) + 1e-6
     Xn = np.clip((X - mu) / sd, -5, 5)
@@ -195,6 +197,7 @@ def train(model, X, y, Xv, yv, loss_name, epochs):
 
 
 def predict(model, X, mu, sd):
+    X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
     Xn = np.clip((X - mu) / sd, -5, 5)
     model.eval()
     with torch.no_grad():
