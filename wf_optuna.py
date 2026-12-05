@@ -128,15 +128,17 @@ def run():
         cut = int(len(tr_all)*0.9)
         tr_i, thr_i = tr_all[:cut], tr_all[cut:]
         p_thr = fit_pred(tr_i, thr_i, best_params)
-        thr = float(np.quantile(np.abs(p_thr-0.5), 1-TPD/BARS_PER_DAY))
         p_te = fit_pred(tr_all, te_i, best_params)
-        sig = np.abs(p_te-0.5) >= thr
-        if sig.sum() < 5: continue
-        d = (p_te[sig]>0.5).astype(np.int8)
-        w = float((d==y[te_i][sig]).mean())
-        ev = PAYOUT*w-(1-w)
-        results.append((m, int(sig.sum()), w, ev))
-        log(f"{m}: thr={thr:.5f} n={sig.sum()} win={w*100:.1f}% EV={ev:+.3f}")
+        # 多 tpd：一次训练，多种阈值分位
+        for tpd in (4, 6, 8, 12):
+            thr = float(np.quantile(np.abs(p_thr-0.5), 1-tpd/BARS_PER_DAY))
+            sig = np.abs(p_te-0.5) >= thr
+            if sig.sum() < 5: continue
+            d = (p_te[sig]>0.5).astype(np.int8)
+            w = float((d==y[te_i][sig]).mean())
+            ev = PAYOUT*w-(1-w)
+            results.append((f"{m}_t{tpd}", int(sig.sum()), w, ev))
+            log(f"{m} tpd={tpd}: thr={thr:.5f} n={sig.sum()} win={w*100:.1f}% EV={ev:+.3f}")
 
     print("\n" + "=" * 70)
     print(f"{'月':<9}{'n':>7}{'win':>10}{'EV':>10}")
@@ -144,12 +146,15 @@ def run():
     for m, nn, w, ev in results:
         print(f"{m:<9}{nn:>7}{w*100:>9.1f}%{ev:>+10.4f}")
     if results:
-        tot_n = sum(r[1] for r in results)
-        tot_w = sum(r[1]*r[2] for r in results)/tot_n
         print("=" * 70)
-        print(f"总计 {tot_n} 单 win={tot_w*100:.2f}% EV={PAYOUT*tot_w-(1-tot_w):+.4f} "
-              f"月最差={min(r[2] for r in results)*100:.1f}% (平衡线 {BE*100:.2f}%)")
-        log(f"FINAL: WF win={tot_w*100:.2f}%")
+        for tpd in (4, 6, 8, 12):
+            rr = [r for r in results if r[0].endswith(f"_t{tpd}")]
+            if not rr: continue
+            tot_n = sum(r[1] for r in rr)
+            tot_w = sum(r[1]*r[2] for r in rr)/tot_n
+            print(f"tpd={tpd:2d}: {tot_n:5d}单 win={tot_w*100:.2f}% "
+                  f"EV={PAYOUT*tot_w-(1-tot_w):+.4f} 月最差={min(r[2] for r in rr)*100:.1f}%")
+            log(f"FINAL tpd={tpd}: win={tot_w*100:.2f}%")
     log("DONE")
 
 
