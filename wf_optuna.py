@@ -83,12 +83,17 @@ def run():
             p += m.predict_proba(X[ev_i])[:,1]/len(SEEDS)
         return p
 
-    # ---- Optuna 最优参数（已由上一步搜出，硬编码避免重复 600s 搜索） ----
-    best_params = {'n_estimators': 236, 'learning_rate': 0.032227171509973264,
-                   'num_leaves': 56, 'min_child_samples': 282,
-                   'subsample': 0.9532936802978013, 'colsample_bytree': 0.8331432307925223,
-                   'reg_lambda': 2.7707717501388336}
-    log(f"使用已搜参数 {best_params}")
+    # ---- 参数：env PARAMS=optuna|default ----
+    PMODE = os.environ.get("PARAMS", "default")
+    if PMODE == "optuna":
+        best_params = {'n_estimators': 236, 'learning_rate': 0.032227171509973264,
+                       'num_leaves': 56, 'min_child_samples': 282,
+                       'subsample': 0.9532936802978013, 'colsample_bytree': 0.8331432307925223,
+                       'reg_lambda': 2.7707717501388336}
+    else:
+        best_params = dict(n_estimators=int(os.environ.get("ROUNDS", "800")), learning_rate=0.05,
+                           num_leaves=31, min_child_samples=100, subsample=0.8, colsample_bytree=0.8)
+    log(f"参数模式={PMODE} {best_params}")
     if False and HAS_OPT:  # 禁用搜索
         o_tr = np.where((months_all >= "2024-01") & (months_all <= "2025-05") & (y>=0))[0]
         o_va = np.where((months_all >= "2025-06") & (months_all <= "2025-09") & (y>=0))[0]
