@@ -41,12 +41,17 @@ def fetch(name: str) -> str:
     return dst
 
 
-def load_1m(symbol="BTCUSDT", years=(2024, 2025, 2026)):
+def load_1m(symbol="BTCUSDT", years=(2024, 2025, 2026), full=False):
     frames = []
     for y in years:
         p = fetch(f"{symbol}_1m_klines_{y}.parquet")
         d = pl.read_parquet(p)
         if "volume" not in d.columns:
             d = d.with_columns((pl.col("um_buy_vol") + pl.col("um_sell_vol")).alias("volume"))
-        frames.append(d.select("close_time", "high", "low", "close", "volume"))
-    return pl.concat(frames).sort("close_time").unique(subset=["close_time"], keep="last")
+        if full:
+            cols = [c for c in ("close_time", "high", "low", "close", "volume",
+                                "um_buy_vol", "spot_close") if c in d.columns]
+            frames.append(d.select(cols))
+        else:
+            frames.append(d.select("close_time", "high", "low", "close", "volume"))
+    return pl.concat(frames, how="vertical_relaxed").sort("close_time").unique(subset=["close_time"], keep="last")

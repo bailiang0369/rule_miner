@@ -23,12 +23,56 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-BNBT = os.path.dirname(ROOT) + "/bn_bt"
-sys.path.insert(0, BNBT)
 sys.path.insert(0, ROOT)
 from data_loader import load_1m
-from morph.kline_long import build as kl_build
-from morph import h10_signal as hs
+
+def kl_build(df):
+    """内联 kline_long.build 的 49 列 lg_ 特征（不依赖 bn_bt）。"""
+    cols = df.columns
+    c = pl.col("close").cast(pl.Float64)
+    r1 = (c / c.shift(1)).log() * 1e4
+    e = []
+    for k in (5, 15, 30, 60, 120, 240, 480, 1440):
+        e.append(((c / c.shift(k)).log() * 1e4).alias(f"lg_ret{k}"))
+    for n in (15, 60, 240, 1440):
+        ma = c.rolling_mean(n, min_samples=max(2, n//2))
+        e.append(((c/ma-1)*1e4).alias(f"lg_madev{n}"))
+        e.append(((ma/ma.shift(n)-1)*1e4).alias(f"lg_maslope{n}"))
+        e.append(r1.rolling_std(n, min_samples=max(3, n//2)).alias(f"lg_rv{n}"))
+    vm = pl.col("volume").cast(pl.Float64).rolling_mean(1440, min_samples=720)
+    vs = pl.col("volume").cast(pl.Float64).rolling_std(1440, min_samples=720)
+    vz = (pl.col("volume").cast(pl.Float64) - vm)/(vs+1e-9)
+    e += [vz.alias("lg_volz"), (pl.col("volume").cast(pl.Float64)/(vm+1e-9)).alias("lg_volratio"),
+          (r1.sign()*vz).rolling_mean(60, min_samples=30).alias("lg_volprice_60")]
+    tb = pl.col("um_buy_vol").cast(pl.Float64)/(pl.col("volume").cast(pl.Float64)+1e-9) if "um_buy_vol" in cols else pl.col("volume").cast(pl.Float64)*0
+    e.append(tb.alias("lg_taker"))
+    for n in (15, 60, 240):
+        e.append(tb.rolling_mean(n, min_samples=max(2, n//2)).alias(f"lg_taker{n}"))
+    for n in (60, 240, 1440):
+        lo = c.rolling_min(n, min_samples=max(2, n//2)); hi = c.rolling_max(n, min_samples=max(2, n//2))
+        e.append(((c-lo)/(hi-lo+1e-9)).alias(f"lg_pos{n}"))
+    ar = r1.abs()
+    for n in (60, 240):
+        e.append((r1.rolling_sum(n).abs()/(ar.rolling_sum(n)+1e-9)).alias(f"lg_er{n}"))
+    ct = pl.col("close_time")
+    hour = ((ct//3_600_000)%24).cast(pl.Float64); dow = ((ct//86_400_000)%7).cast(pl.Float64)
+    e += [(hour*(2*np.pi/24)).sin().alias("lg_hour_sin"), (hour*(2*np.pi/24)).cos().alias("lg_hour_cos"),
+          (dow*(2*np.pi/7)).sin().alias("lg_dow_sin"), (dow*(2*np.pi/7)).cos().alias("lg_dow_cos"),
+          (((ct//60_000)%1440)%480).cast(pl.Float64).alias("lg_funding_phase")]
+    if "spot_close" in cols:
+        basis = (c/pl.col("spot_close").cast(pl.Float64)-1)*1e4
+        e += [basis.alias("lg_basis"), (basis-basis.shift(60)).alias("lg_basis_chg60"),
+              basis.rolling_mean(60, min_samples=30).alias("lg_basis_ma60")]
+    out = df.with_columns(e)
+    e2 = []
+    for n in (15, 60, 240, 1440):
+        if f"lg_rv{n}" in out.columns:
+            e2.append((pl.col(f"lg_ret{n}")/(pl.col(f"lg_rv{n}")+1e-9)).alias(f"lg_zret{n}"))
+    for a_, b_ in ((15,60),(60,240),(240,1440)):
+        e2.append((pl.col(f"lg_rv{a_}")/(pl.col(f"lg_rv{b_}")+1e-9)).alias(f"lg_rvr{a_}_{b_}"))
+    out = out.with_columns(e2)
+    feats = [x for x in out.columns if x.startswith("lg_")]
+    return out, feats
 
 T0 = time.time()
 SYMBOL = os.environ.get("SYMBOL", "BTCUSDT")
@@ -54,9 +98,9 @@ def log(m): print(f"[{time.time()-T0:6.1f}s] {m}", flush=True)
 
 def build_featseq():
     """1m → 49列 lg_ 特征(1m) → 聚合成 10m bar（取每 10 根最后一根的特征）→ (T,49) 序列。"""
-    df = load_1m(SYMBOL, (2024, 2025, 2026))
-    log(f"1m {df.height:,} 行")
-    out, feats = kl_build(df.select("close_time", "high", "low", "close", "volume"))
+    df = load_1m(SYMBOL, (2024, 2025, 2026), full=True)
+    log(f"1m {df.height:,} 行 cols={df.columns}")
+    out, feats = kl_build(df)
     out = out.select(["close_time"] + feats)
     ms = BAR * 60_000
     # 每 10m 桶取最后一根的 49 列特征值
