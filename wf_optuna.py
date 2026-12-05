@@ -134,8 +134,8 @@ def run():
         tr_i, thr_i = tr_all[:cut], tr_all[cut:]
         p_thr = fit_pred(tr_i, thr_i, best_params)
         p_te = fit_pred(tr_all, te_i, best_params)
-        # 多 tpd：一次训练，多种阈值分位
-        for tpd in (4, 6, 8, 12):
+        # 多 tpd：一次训练，多种阈值分位（tpd=1~2 对应现役 1m tpd8 的 0.56% 严格度）
+        for tpd in (1, 2, 3, 4, 6, 8):
             thr = float(np.quantile(np.abs(p_thr-0.5), 1-tpd/BARS_PER_DAY))
             sig = np.abs(p_te-0.5) >= thr
             if sig.sum() < 5: continue
@@ -152,7 +152,7 @@ def run():
         print(f"{m:<9}{nn:>7}{w*100:>9.1f}%{ev:>+10.4f}")
     if results:
         print("=" * 70)
-        for tpd in (4, 6, 8, 12):
+        for tpd in (1, 2, 3, 4, 6, 8):
             rr = [r for r in results if r[0].endswith(f"_t{tpd}")]
             if not rr: continue
             tot_n = sum(r[1] for r in rr)
