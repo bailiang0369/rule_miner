@@ -168,7 +168,9 @@ def train(model, X, y, Xv, yv, loss_name, epochs):
     loader = DataLoader(TensorDataset(torch.from_numpy(Xn), torch.from_numpy(y.astype(np.float32))),
                         batch_size=BATCH, shuffle=True)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    from sklearn.metrics import roc_auc_score
     best = -1; best_state = None; best_ep = 0
+    log(f"train正类率={y.mean():.3f} val正类率={yv.mean():.3f}")
     for ep in range(epochs):
         model.train()
         for xb, yb in loader:
@@ -188,9 +190,11 @@ def train(model, X, y, Xv, yv, loss_name, epochs):
             p = torch.cat([model(torch.from_numpy(Xvn[i:i+2048]).to(DEVICE)).cpu()
                            for i in range(0, len(Xvn), 2048)]).numpy()
         w = float((((p > 0) == (yv > 0.5))).mean())
-        if w > best:
-            best = w; best_ep = ep + 1
+        auc = roc_auc_score(yv, p) if len(np.unique(yv)) > 1 else 0.5
+        if auc > best:
+            best = auc; best_ep = ep + 1
             best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+        log(f"  ep{ep+1} val_win={w*100:.2f}% val_auc={auc:.4f}")
         if ep + 1 - best_ep >= 8: break
     model.load_state_dict(best_state)
     return model, mu, sd
