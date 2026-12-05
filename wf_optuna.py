@@ -83,9 +83,13 @@ def run():
             p += m.predict_proba(X[ev_i])[:,1]/len(SEEDS)
         return p
 
-    # ---- 用 2025 上半年做 optuna 搜索（一次性，避免每月重搜） ----
-    best_params = None
-    if HAS_OPT:
+    # ---- Optuna 最优参数（已由上一步搜出，硬编码避免重复 600s 搜索） ----
+    best_params = {'n_estimators': 236, 'learning_rate': 0.032227171509973264,
+                   'num_leaves': 56, 'min_child_samples': 282,
+                   'subsample': 0.9532936802978013, 'colsample_bytree': 0.8331432307925223,
+                   'reg_lambda': 2.7707717501388336}
+    log(f"使用已搜参数 {best_params}")
+    if False and HAS_OPT:  # 禁用搜索
         o_tr = np.where((months_all >= "2024-01") & (months_all <= "2025-05") & (y>=0))[0]
         o_va = np.where((months_all >= "2025-06") & (months_all <= "2025-09") & (y>=0))[0]
         def objective(trial):
@@ -107,13 +111,19 @@ def run():
 
     # ---- 逐月 WF 评估 ----
     results = []
+    import datetime as dt
     for m in months:
-        m_start = int(np.datetime64(m.replace("-", ""), "M").astype("datetime64[ms]").astype(np.int64))
-        m_end = int((np.datetime64(m.replace("-",""), "M") + np.timedelta64(1,"M")).astype("datetime64[ms]").astype(np.int64))
+        yy, mm = int(m[:4]), int(m[5:7])
+        d0 = dt.datetime(yy, mm, 1, tzinfo=dt.timezone.utc)
+        d1 = dt.datetime(yy + (mm==12), (mm%12)+1, 1, tzinfo=dt.timezone.utc)
+        m_start = int(d0.timestamp()*1000)
+        m_end = int(d1.timestamp()*1000)
         lo = m_start - WIN_DAYS * 86400000
         tr_all = np.where((ct >= lo) & (ct < m_start) & (y>=0))[0]
         te_i = np.where((ct >= m_start) & (ct < m_end) & (y>=0))[0]
-        if len(tr_all) < 50000 or len(te_i) < 500: continue
+        if len(tr_all) < 50000 or len(te_i) < 500:
+            log(f"{m}: skip tr={len(tr_all)} te={len(te_i)}")
+            continue
         # thr 段：train 尾部 10%
         cut = int(len(tr_all)*0.9)
         tr_i, thr_i = tr_all[:cut], tr_all[cut:]
