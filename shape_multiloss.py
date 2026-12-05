@@ -75,9 +75,13 @@ class Transformer(nn.Module):
         super().__init__()
         self.embed = nn.Linear(4, d)
         enc = nn.TransformerEncoderLayer(d, 4, d*2, 0.1, batch_first=True)
-        self.net = nn.Sequential(nn.TransformerEncoder(enc, 2), nn.AdaptiveMaxPool1d(1), nn.Flatten(), nn.Linear(d, 1))
+        self.enc = nn.TransformerEncoder(enc, 2)
+        self.pool = nn.AdaptiveMaxPool1d(1)
+        self.head = nn.Linear(d, 1)
     def forward(self, x):
-        return self.net(self.embed(x)).squeeze(-1)
+        h = self.enc(self.embed(x))          # (B, S, D)
+        h = self.pool(h.transpose(1, 2)).squeeze(-1)  # (B, D)
+        return self.head(h).squeeze(-1)
 
 
 class TCN(nn.Module):
