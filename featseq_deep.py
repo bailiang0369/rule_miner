@@ -236,6 +236,10 @@ def run():
             pv = predict(model, Xs[va_i], mu, sd)
             pt = predict(model, Xs[te_i], mu, sd)
             thr = float(np.quantile(np.abs(pv-0.5), 1-TPD/BARS_PER_DAY))
+            log(f"{mname}/{loss_name} p分布: val |p-.5| med={np.median(np.abs(pv-.5)):.5f} "
+                f"max={np.max(np.abs(pv-.5)):.5f} | test med={np.median(np.abs(pt-.5)):.5f} "
+                f"max={np.max(np.abs(pt-.5)):.5f} thr={thr:.5f} "
+                f"test>thr={int((np.abs(pt-.5)>=thr).sum())}")
             n, w, ev = eval_thr(pt, thr, y[te_i])
             results.append((mname, loss_name, n, w, ev))
             log(f"{mname}/{loss_name}: test n={n} win={w*100:.2f}% EV={ev:+.4f}")
