@@ -50,7 +50,8 @@ def load_1m(symbol="BTCUSDT", years=(2024, 2025, 2026), full=False):
             d = d.with_columns((pl.col("um_buy_vol") + pl.col("um_sell_vol")).alias("volume"))
         if full:
             cols = [c for c in ("close_time", "high", "low", "close", "volume",
-                                "um_buy_vol", "spot_close") if c in d.columns]
+                                "um_buy_vol", "um_sell_vol", "spot_buy_vol", "spot_sell_vol",
+                                "spot_close") if c in d.columns]
             frames.append(d.select(cols))
         else:
             frames.append(d.select("close_time", "high", "low", "close", "volume"))

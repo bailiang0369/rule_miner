@@ -71,6 +71,17 @@ def kl_build(df):
     for a_, b_ in ((15,60),(60,240),(240,1440)):
         e2.append((pl.col(f"lg_rv{a_}")/(pl.col(f"lg_rv{b_}")+1e-9)).alias(f"lg_rvr{a_}_{b_}"))
     out = out.with_columns(e2)
+    # flow 特征（h10_signal.add_flow 内联）
+    need = ("um_buy_vol", "um_sell_vol", "spot_buy_vol", "spot_sell_vol")
+    if all(x in out.columns for x in need):
+        um = ((pl.col("um_buy_vol")-pl.col("um_sell_vol"))/(pl.col("um_buy_vol")+pl.col("um_sell_vol")+1e-9))
+        sp = ((pl.col("spot_buy_vol")-pl.col("spot_sell_vol"))/(pl.col("spot_buy_vol")+pl.col("spot_sell_vol")+1e-9))
+        ef = [um.alias("lg_flow_um"), sp.alias("lg_flow_spot"), (um-sp).alias("lg_flow_div")]
+        for n in (15, 60):
+            ef += [um.rolling_mean(n, min_samples=max(2,n//2)).alias(f"lg_flow_um{n}"),
+                   (um-sp).rolling_mean(n, min_samples=max(2,n//2)).alias(f"lg_flow_div{n}"),
+                   (um-sp).rolling_std(n, min_samples=max(2,n//2)).alias(f"lg_flow_divstd{n}")]
+        out = out.with_columns(ef)
     feats = [x for x in out.columns if x.startswith("lg_")]
     return out, feats
 
