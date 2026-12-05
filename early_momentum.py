@@ -81,14 +81,15 @@ def run():
             stats = {k: dict(n=0, w=0) for k in SPLITS}
             for wi in windows:
                 if wi + WIN > n: continue
-                strike = o[wi]  # 窗口第一根 open = strike
-                p_early = c[wi + N - 1]  # 第 N 分钟收盘
-                settle = c[wi + WIN - 1]  # 窗口最后收盘
-                if strike <= 0: continue
-                dev = (p_early - strike) / strike
+                strike = o[wi]  # 窗口第一根 open = 用于计算「早期偏离」的参考价（因果可读）
+                anchor = c[wi + N - 1]  # 开单时刻价格 = 事件合约锚定价
+                settle = c[wi + WIN - 1]  # 窗口最后收盘 = 结算价
+                if strike <= 0 or anchor <= 0: continue
+                dev = (anchor - strike) / strike  # 早期动量（只用窗口内已发生的数据）
                 if abs(dev) < thr: continue
                 direction = 1 if dev > 0 else 0
-                win = int((settle > strike) == (direction == 1))
+                # 事件合约结算：结算价 vs 开单锚定价（不是窗口起始价！）
+                win = int((settle > anchor) == (direction == 1))
                 wct = ct[wi]
                 for seg,(lo,hi) in masks_ct.items():
                     if lo <= wct < hi:
