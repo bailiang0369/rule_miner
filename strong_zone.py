@@ -97,7 +97,7 @@ def simulate_zone(entry, exit_sig, direction, ct, y, mask):
         if not mask[i] or not entry[i]:
             i += 1
             continue
-        d = direction[i]
+        d = direction  # 常量方向（进入强势区时确定）
         hold = 0
         j = i
         while j < n and mask[j] and hold < MAXHOLD:
