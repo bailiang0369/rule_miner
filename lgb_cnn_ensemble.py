@@ -161,7 +161,20 @@ def run():
     print("=" * 78)
     best = max([r for r in results if r[1]>0], key=lambda r: r[1])
     print(f"VAL 选 w_cnn={best[0]} (val AUC={best[1]:.4f}) → test win={best[3]*100:.2f}% EV={best[4]:+.4f}")
-    print(f"平衡线 {BE*100:.2f}%")
+    # 分月稳定性（w=0.2 和 w=0）
+    for wc in (0, 0.2):
+        pt = (1-wc)*pl_lgb["te"] + wc*pc_te
+        thr = float(np.quantile(np.abs((1-wc)*pl_lgb["va"]+wc*pc_va-0.5), 1-TPD/BARS_PER_DAY))
+        sig = np.abs(pt-0.5) >= thr
+        d = (pt[sig]>0.5).astype(np.int8)
+        ysig = y[tei][sig]
+        months = pl.Series(ct[tei][sig]).cast(pl.Datetime("ms")).dt.strftime("%Y-%m").to_numpy()
+        print(f"\n--- w_cnn={wc} 分月 ---")
+        for m in np.unique(months):
+            mk = months == m
+            if mk.sum() >= 10:
+                print(f"  {m}: n={mk.sum():3d} win={float((d[mk]==ysig[mk]).mean())*100:.1f}%")
+    print(f"\n平衡线 {BE*100:.2f}%")
     log("DONE")
 
 
