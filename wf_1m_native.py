@@ -29,7 +29,7 @@ SEEDS = [42, 43, 44, 45, 46]
 BARS_PER_DAY = 1440
 PAYOUT = 0.82
 BE = 1/(1+PAYOUT)
-START, END = os.environ.get("START","2026-10"), os.environ.get("END","2026-11")
+START, END = os.environ.get("START","2026-01"), os.environ.get("END","2026-11")
 
 
 def log(m): print(f"[{time.time()-T0:6.1f}s] {m}", flush=True)
