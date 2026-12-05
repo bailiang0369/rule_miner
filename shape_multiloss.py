@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os, sys, time
 import numpy as np
+import polars as pl
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
